@@ -1,12 +1,12 @@
 package odbc
 
 import (
-	"database/sql/driver"
-	"reflect"
-	"strings"
-	"unsafe"
+    "database/sql/driver"
+    "reflect"
+    "sync"
+    "unsafe"
 
-	"github.com/ninthclowd/unixodbc/internal/api"
+    "github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -18,12 +18,18 @@ func init() {
 }
 
 func newUTF8Column(info *columnInfo, hnd *handle) Column {
-	return &columnUTF8{hnd, info}
+	return &columnUTF8{
+		handle:     hnd,
+		columnInfo: info,
+		buffer:     &sync.Pool{New: func() any { return make([]uint8, info.columnSize+1) }},
+	}
 }
 
 type columnUTF8 struct {
 	*handle
 	*columnInfo
+
+	buffer *sync.Pool
 }
 
 func (c *columnUTF8) VariableLength() (length int64, ok bool) {
@@ -40,31 +46,27 @@ func (c *columnUTF8) Decimal() (precision int64, scale int64, ok bool) {
 
 //go:nocheckptr
 func (c *columnUTF8) Value() (driver.Value, error) {
-	buffer := make([]uint8, c.columnSize+1) // add 1 for null terminator
-	bytesWritten := new(api.SQLLEN)
-	defer func() {
-		buffer = nil
-		bytesWritten = nil
-	}()
-	maxWrite := api.SQLLEN(len(buffer))
-	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
-		c.columnNumber,
-		api.SQL_C_CHAR,
-		(*api.SQLPOINTER)(unsafe.Pointer(&buffer[0])),
-		maxWrite,
-		bytesWritten)); err != nil {
-		return nil, err
-	}
-	if *bytesWritten == api.SQL_NULL_DATA {
-		return nil, nil
-	}
-	var builder strings.Builder
-	builder.Grow(int(*bytesWritten))
-	for i := 0; i < int(*bytesWritten); i++ {
-		if buffer[i] == 0 {
-			break
-		}
-		builder.WriteByte(buffer[i])
-	}
-	return builder.String(), nil
+    buffer := c.buffer.Get().([]uint8)
+    defer c.buffer.Put(buffer)
+
+    bytesWritten := new(api.SQLLEN)
+    maxWrite := api.SQLLEN(len(buffer))
+    if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
+        c.columnNumber,
+        api.SQL_C_CHAR,
+        (*api.SQLPOINTER)(unsafe.Pointer(&buffer[0])),
+        maxWrite,
+        bytesWritten)); err != nil {
+        return nil, err
+    }
+    if *bytesWritten == api.SQL_NULL_DATA {
+        return nil, nil
+    }
+
+    // Find first NUL to avoid copying trailing garbage.
+    n := int(*bytesWritten)
+    for i := 0; i < n && buffer[i] != 0; i++ {
+        n = i + 1
+    }
+    return string(buffer[:n]), nil
 }
