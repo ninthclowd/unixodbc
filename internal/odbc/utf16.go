@@ -5,6 +5,7 @@ import (
 	"database/sql/driver"
 	"reflect"
 	"strings"
+	"sync"
 	"unicode/utf16"
 	"unsafe"
 
@@ -20,12 +21,18 @@ func init() {
 }
 
 func newUTF16Column(info *columnInfo, hnd *handle) Column {
-	return &columnUTF16{hnd, info}
+	return &columnUTF16{
+		handle:     hnd,
+		columnInfo: info,
+		buffer:     &sync.Pool{New: func() any { return make([]uint16, info.columnSize+1) }},
+	}
 }
 
 type columnUTF16 struct {
 	*handle
 	*columnInfo
+
+	buffer *sync.Pool
 }
 
 func (c *columnUTF16) VariableLength() (length int64, ok bool) {
@@ -42,13 +49,10 @@ func (c *columnUTF16) Decimal() (precision int64, scale int64, ok bool) {
 
 //go:nocheckptr
 func (c *columnUTF16) Value() (driver.Value, error) {
-	buffer := make([]uint16, c.columnSize+1)
+	buffer := c.buffer.Get().([]uint16)
+	defer c.buffer.Put(buffer)
 	maxWrite := api.SQLLEN(len(buffer) * 2)
 	bytesWritten := new(api.SQLLEN)
-	defer func() {
-		buffer = nil
-		bytesWritten = nil
-	}()
 	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
 		c.columnNumber,
 		api.SQL_C_WCHAR,

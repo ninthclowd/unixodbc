@@ -3,6 +3,7 @@ package odbc
 import (
 	"database/sql/driver"
 	"reflect"
+	"sync"
 	"unsafe"
 
 	"github.com/ninthclowd/unixodbc/internal/api"
@@ -21,12 +22,24 @@ func init() {
 }
 
 func newBinaryColumn(info *columnInfo, hnd *handle) Column {
-	return &columnBinary{hnd, info}
+	return &columnBinary{
+		handle:     hnd,
+		columnInfo: info,
+		buffer: &sync.Pool{New: func() any {
+			size := info.columnSize
+			if size == 0 {
+				size = defaultBinarySize
+			}
+			return make([]byte, size)
+		}},
+	}
 }
 
 type columnBinary struct {
 	*handle
 	*columnInfo
+
+	buffer *sync.Pool
 }
 
 func (c *columnBinary) VariableLength() (length int64, ok bool) {
@@ -43,11 +56,8 @@ func (c *columnBinary) Decimal() (precision int64, scale int64, ok bool) {
 
 //go:nocheckptr
 func (c *columnBinary) Value() (driver.Value, error) {
-	size := c.columnSize
-	if size == 0 {
-		size = defaultBinarySize
-	}
-	buffer := make([]byte, size)
+	buffer := c.buffer.Get().([]byte)
+	defer c.buffer.Put(buffer)
 	bytesWritten := new(api.SQLLEN)
 	defer func() {
 		buffer = nil
