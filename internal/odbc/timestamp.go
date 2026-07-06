@@ -2,10 +2,11 @@ package odbc
 
 import (
 	"database/sql/driver"
-	"github.com/ninthclowd/unixodbc/internal/api"
 	"reflect"
 	"time"
 	"unsafe"
+
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -63,13 +64,12 @@ func (s *statement) bindTimestamp(index int, value *time.Time) error {
 	}
 	defer ts.Free()
 
-	sz := unsafe.Sizeof(ts)
 	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_TIMESTAMP,
 		api.SQL_TYPE_TIMESTAMP,
-		api.SQLULEN(sz),
+		api.SQLULEN(api.SQL_TIMESTAMP_LEN),
 		0,
 		(*api.SQLPOINTER)(unsafe.Pointer(&ts)),
 		0,
