@@ -54,7 +54,7 @@ func (c *columnTimestamp) Value() (driver.Value, error) {
 	return time.Date(int(value.Year), time.Month(value.Month), int(value.Day), int(value.Hour), int(value.Minute), int(value.Second), int(value.Fraction), time.UTC), nil
 }
 
-func (s *statement) bindTimestamp(index int, value *time.Time) error {
+func (s *statement) bindTimestamp(index int, value *time.Time) (free func(), err error) {
 	ts := api.SQL_TIMESTAMP_STRUCT{
 		Year:     api.SQLSMALLINT(value.Year()),
 		Month:    api.SQLUSMALLINT(value.Month()),
@@ -64,18 +64,22 @@ func (s *statement) bindTimestamp(index int, value *time.Time) error {
 		Second:   api.SQLUSMALLINT(value.Second()),
 		Fraction: api.SQLUINTEGER(value.Nanosecond()),
 	}
-	defer ts.Free()
+	ref, _ := ts.PassRef()
 
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+	free = func() {
+		ts.Free()
+	}
+
+	_, err = s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_TIMESTAMP,
 		api.SQL_TYPE_TIMESTAMP,
 		api.SQLULEN(api.SQL_TIMESTAMP_LEN),
 		0,
-		(*api.SQLPOINTER)(unsafe.Pointer(&ts)),
+		(*api.SQLPOINTER)(unsafe.Pointer(ref)),
 		0,
 		nil))
 
-	return err
+	return
 }

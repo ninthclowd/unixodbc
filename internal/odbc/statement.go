@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ninthclowd/unixodbc/internal/api"
 	"math"
 	"reflect"
 	"time"
 	"unicode/utf16"
+
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 var (
@@ -48,6 +49,8 @@ type statement struct {
 	*handle
 	conn *connection
 	rs   *recordSet
+
+	paramsToFree []func()
 }
 
 func (s *statement) SetCursorSensitivity(sensitivity CursorSensitivity) error {
@@ -76,6 +79,7 @@ func (s *statement) NumParams() (int, error) {
 
 func (s *statement) ResetParams() error {
 	_, err := s.result(api.SQLFreeStmt((*api.SQLHSTMT)(s.hnd()), api.SQL_RESET_PARAMS))
+	s.freeBoundParams()
 	return err
 }
 
@@ -154,16 +158,32 @@ func (s *statement) fetch() (more bool, err error) {
 	return true, nil
 }
 
+func (s *statement) freeBoundParams() {
+	if s.paramsToFree == nil {
+		return
+	}
+	for _, free := range s.paramsToFree {
+		if free != nil {
+			free()
+		}
+	}
+	s.paramsToFree = nil
+}
+
 func (s *statement) BindParams(params ...interface{}) error {
+	s.freeBoundParams()
+	s.paramsToFree = make([]func(), len(params))
 	for i, param := range params {
-		if err := s.bindParam(i, param); err != nil {
+		free, err := s.bindParam(i, param)
+		if err != nil {
 			return err
 		}
+		s.paramsToFree[i] = free
 	}
 	return nil
 }
 
-func (s *statement) bindParam(index int, value interface{}) error {
+func (s *statement) bindParam(index int, value interface{}) (free func(), err error) {
 	value = compressInt(value) //TODO, benchmark don't switch on non int types
 	switch value.(type) {
 	case nil:
@@ -188,13 +208,13 @@ func (s *statement) bindParam(index int, value interface{}) error {
 		v := value.(time.Time)
 		return s.bindTimestamp(index, &v)
 	default:
-		return fmt.Errorf("unable to bind parameter of type %s", reflect.TypeOf(value).String())
+		return nil, fmt.Errorf("unable to bind parameter of type %s", reflect.TypeOf(value).String())
 	}
 }
 
-func (s *statement) bindNil(index int) error {
+func (s *statement) bindNil(index int) (free func(), err error) {
 	strLenOrIndPtr := api.SQLLEN(api.SQL_NULL_DATA)
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+	_, err = s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_CHAR,
@@ -204,7 +224,7 @@ func (s *statement) bindNil(index int) error {
 		nil,
 		0,
 		&strLenOrIndPtr))
-	return err
+	return
 }
 
 type columnsDetails struct {

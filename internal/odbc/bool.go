@@ -2,9 +2,10 @@ package odbc
 
 import (
 	"database/sql/driver"
-	"github.com/ninthclowd/unixodbc/internal/api"
 	"reflect"
 	"unsafe"
+
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -49,21 +50,22 @@ func (c *columnBool) Value() (driver.Value, error) {
 	return value == 1, nil
 }
 
-//go:nocheckptr
-func (s *statement) bindBool(index int, value bool) error {
+func (s *statement) bindBool(index int, value bool) (free func(), err error) {
 	var data byte
 	if value {
 		data = 1
 	}
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+	ptr, free, err := api.MallocScalar(data)
+
+	_, err = s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_BIT,
 		api.SQL_BIT,
 		1,
 		0,
-		(*api.SQLPOINTER)(unsafe.Pointer(&data)),
+		(*api.SQLPOINTER)(ptr),
 		0,
 		nil))
-	return err
+	return
 }

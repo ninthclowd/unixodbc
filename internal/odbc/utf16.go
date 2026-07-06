@@ -94,23 +94,28 @@ func (c *columnUTF16) Value() (driver.Value, error) {
 	return builder.String(), nil
 }
 
-//go:nocheckptr
-func (s *statement) bindUTF16(index int, src string) error {
+func (s *statement) bindUTF16(index int, src string) (free func(), err error) {
 	nts := append([]rune(src), 0)
 	columnSize := len(nts) - 1
 	if columnSize == 0 {
 		columnSize = 1
 	}
 	val := utf16.Encode(nts)
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+
+	ptr, free, err := api.MallocSlice(val)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_WCHAR,
 		api.SQLSMALLINT(api.SQL_WVARCHAR),
 		api.SQLULEN(columnSize),
 		0,
-		(*api.SQLPOINTER)(unsafe.Pointer(&val[0])),
+		(*api.SQLPOINTER)(ptr),
 		0,
 		nil))
-	return err
+	return
 }
