@@ -59,10 +59,6 @@ func (c *columnBinary) Value() (driver.Value, error) {
 	buffer := c.buffer.Get().([]byte)
 	defer c.buffer.Put(buffer)
 	bytesWritten := new(api.SQLLEN)
-	defer func() {
-		buffer = nil
-		bytesWritten = nil
-	}()
 	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
 		c.columnNumber,
 		api.SQL_C_BINARY,
