@@ -2,10 +2,11 @@ package odbc
 
 import (
 	"database/sql/driver"
-	"github.com/ninthclowd/unixodbc/internal/api"
 	"reflect"
 	"time"
 	"unsafe"
+
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -35,12 +36,13 @@ func (c *columnTimestamp) Decimal() (precision int64, scale int64, ok bool) {
 
 func (c *columnTimestamp) Value() (driver.Value, error) {
 	var value api.SQL_TIMESTAMP_STRUCT
+	ref, _ := value.PassRef()
 	defer value.Free()
 	var valueLength api.SQLLEN
 	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
 		c.columnNumber,
 		api.SQL_C_TIMESTAMP,
-		(*api.SQLPOINTER)(unsafe.Pointer(&value)),
+		(*api.SQLPOINTER)(unsafe.Pointer(ref)),
 		0,
 		&valueLength)); err != nil {
 		return nil, err
@@ -48,10 +50,11 @@ func (c *columnTimestamp) Value() (driver.Value, error) {
 	if valueLength == api.SQL_NULL_DATA {
 		return nil, nil
 	}
+	value.Deref()
 	return time.Date(int(value.Year), time.Month(value.Month), int(value.Day), int(value.Hour), int(value.Minute), int(value.Second), int(value.Fraction), time.UTC), nil
 }
 
-func (s *statement) bindTimestamp(index int, value *time.Time) error {
+func (s *statement) bindTimestamp(index int, value *time.Time) (free func(), err error) {
 	ts := api.SQL_TIMESTAMP_STRUCT{
 		Year:     api.SQLSMALLINT(value.Year()),
 		Month:    api.SQLUSMALLINT(value.Month()),
@@ -61,19 +64,22 @@ func (s *statement) bindTimestamp(index int, value *time.Time) error {
 		Second:   api.SQLUSMALLINT(value.Second()),
 		Fraction: api.SQLUINTEGER(value.Nanosecond()),
 	}
-	defer ts.Free()
+	ref, _ := ts.PassRef()
 
-	sz := unsafe.Sizeof(ts)
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+	free = func() {
+		ts.Free()
+	}
+
+	_, err = s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_TIMESTAMP,
 		api.SQL_TYPE_TIMESTAMP,
-		api.SQLULEN(sz),
+		api.SQLULEN(api.SQL_TIMESTAMP_LEN),
 		0,
-		(*api.SQLPOINTER)(unsafe.Pointer(&ts)),
+		(*api.SQLPOINTER)(unsafe.Pointer(ref)),
 		0,
 		nil))
 
-	return err
+	return
 }

@@ -59,10 +59,6 @@ func (c *columnBinary) Value() (driver.Value, error) {
 	buffer := c.buffer.Get().([]byte)
 	defer c.buffer.Put(buffer)
 	bytesWritten := new(api.SQLLEN)
-	defer func() {
-		buffer = nil
-		bytesWritten = nil
-	}()
 	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
 		c.columnNumber,
 		api.SQL_C_BINARY,
@@ -79,18 +75,39 @@ func (c *columnBinary) Value() (driver.Value, error) {
 	return out, nil
 }
 
-//go:nocheckptr
-func (s *statement) bindBinary(index int, src []byte) error {
-	execSize := api.SQLLEN(len(src))
-	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
+func (s *statement) bindBinary(index int, src []byte) (free func(), err error) {
+	dataPtr, freeData, err := api.MallocSlice(src)
+	if err != nil {
+		return nil, err
+	}
+
+	indPtr, freeInd, err := api.MallocScalar(len(src))
+	if err != nil {
+		freeData()
+		return nil, err
+	}
+
+	free = func() {
+		freeInd()
+		freeData()
+	}
+
+	_, err = s.result(api.SQLBindParameter(
+		(*api.SQLHSTMT)(s.hnd()),
 		api.SQLUSMALLINT(index+1),
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_BINARY,
 		api.SQL_BINARY,
 		api.SQLULEN(len(src)),
 		0,
-		(*api.SQLPOINTER)(unsafe.Pointer(&src[0])),
-		0,
-		&execSize))
-	return err
+		(*api.SQLPOINTER)(dataPtr),
+		api.SQLLEN(len(src)),
+		(*api.SQLLEN)(indPtr),
+	))
+	if err != nil {
+		free()
+		return nil, err
+	}
+
+	return free, nil
 }
