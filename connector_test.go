@@ -3,10 +3,11 @@ package unixodbc
 import (
 	"context"
 	"errors"
-	"github.com/golang/mock/gomock"
+	"testing"
+
 	"github.com/ninthclowd/unixodbc/internal/mocks"
 	"github.com/ninthclowd/unixodbc/internal/odbc"
-	"testing"
+	"go.uber.org/mock/gomock"
 )
 
 func TestConnector_Connect(t *testing.T) {

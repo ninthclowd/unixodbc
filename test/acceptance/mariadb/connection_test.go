@@ -25,7 +25,7 @@ func newTestConnection(t *testing.T) (db *sql.DB, conn *sql.Conn, ctx context.Co
 
 	conn, err = db.Conn(ctx)
 	if err != nil {
-		t.Fatalf(fmt.Sprintf("unable to connect to database: %s", err.Error()))
+		t.Fatalf("unable to connect to database: %s", err.Error())
 	}
 
 	finish = func() {
