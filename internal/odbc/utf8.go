@@ -1,12 +1,12 @@
 package odbc
 
 import (
-    "database/sql/driver"
-    "reflect"
-    "sync"
-    "unsafe"
+	"database/sql/driver"
+	"reflect"
+	"sync"
+	"unsafe"
 
-    "github.com/ninthclowd/unixodbc/internal/api"
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -46,8 +46,8 @@ func (c *columnUTF8) Decimal() (precision int64, scale int64, ok bool) {
 
 //go:nocheckptr
 func (c *columnUTF8) Value() (driver.Value, error) {
-    buffer := c.buffer.Get().([]uint8)
-    defer c.buffer.Put(buffer)
+	buffer := c.buffer.Get().([]uint8)
+	defer c.buffer.Put(buffer)
 
     bytesWritten := new(api.SQLLEN)
     maxWrite := api.SQLLEN(len(buffer))
@@ -57,16 +57,29 @@ func (c *columnUTF8) Value() (driver.Value, error) {
         (*api.SQLPOINTER)(unsafe.Pointer(&buffer[0])),
         maxWrite,
         bytesWritten)); err != nil {
-        return nil, err
-    }
-    if *bytesWritten == api.SQL_NULL_DATA {
-        return nil, nil
-    }
+		return nil, err
+	}
+	if *bytesWritten == api.SQL_NULL_DATA {
+		return nil, nil
+	}
 
-    // Find first NUL to avoid copying trailing garbage.
-    n := int(*bytesWritten)
-    for i := 0; i < n && buffer[i] != 0; i++ {
-        n = i + 1
-    }
-    return string(buffer[:n]), nil
+	strLen := int(*bytesWritten)
+
+	//TODO(ninthclowd): not sure if bytesWritten ever comes back as zero from any driver.  If it's always populated,
+	// this check is not necessary
+	if strLen == 0 {
+		strLen = nullTerminatedStringLength(buffer)
+	}
+
+	return string(buffer[:strLen]), nil
+}
+
+func nullTerminatedStringLength(buffer []byte) int {
+	bufferSize := len(buffer)
+	for i := 0; i < bufferSize; i++ {
+		if buffer[i] == 0 {
+			return i
+		}
+	}
+	return 0
 }
