@@ -36,12 +36,13 @@ func (c *columnTimestamp) Decimal() (precision int64, scale int64, ok bool) {
 
 func (c *columnTimestamp) Value() (driver.Value, error) {
 	var value api.SQL_TIMESTAMP_STRUCT
+	ref, _ := value.PassRef()
 	defer value.Free()
 	var valueLength api.SQLLEN
 	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
 		c.columnNumber,
 		api.SQL_C_TIMESTAMP,
-		(*api.SQLPOINTER)(unsafe.Pointer(&value)),
+		(*api.SQLPOINTER)(unsafe.Pointer(ref)),
 		0,
 		&valueLength)); err != nil {
 		return nil, err
@@ -49,6 +50,7 @@ func (c *columnTimestamp) Value() (driver.Value, error) {
 	if valueLength == api.SQL_NULL_DATA {
 		return nil, nil
 	}
+	value.Deref()
 	return time.Date(int(value.Year), time.Month(value.Month), int(value.Day), int(value.Hour), int(value.Minute), int(value.Second), int(value.Fraction), time.UTC), nil
 }
 
