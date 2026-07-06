@@ -6,10 +6,11 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"github.com/ninthclowd/unixodbc/internal/cache"
-	"github.com/ninthclowd/unixodbc/internal/odbc"
 	"runtime/trace"
 	"time"
+
+	"github.com/ninthclowd/unixodbc/internal/cache"
+	"github.com/ninthclowd/unixodbc/internal/odbc"
 )
 
 var (
@@ -147,7 +148,7 @@ func (c *Connection) Prepare(query string) (driver.Stmt, error) {
 func (c *Connection) PrepareContext(ctx context.Context, query string) (driver.Stmt, error) {
 	ctx, trc := trace.NewTask(ctx, "connection::PrepareContext")
 	defer trc.End()
-	trace.Logf(ctx, "query", query)
+	trace.Log(ctx, "query", query)
 
 	var stmt *PreparedStatement
 	var err error
@@ -206,7 +207,7 @@ func (c *Connection) PrepareContext(ctx context.Context, query string) (driver.S
 func (c *Connection) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	ctx, trc := trace.NewTask(ctx, "connection::ExecContext")
 	defer trc.End()
-	trace.Logf(ctx, "query", query)
+	trace.Log(ctx, "query", query)
 	var st odbc.Statement
 	var err error
 
@@ -240,7 +241,7 @@ func (c *Connection) ExecContext(ctx context.Context, query string, args []drive
 func (c *Connection) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	ctx, trc := trace.NewTask(ctx, "connection::QueryContext")
 	defer trc.End()
-	trace.Logf(ctx, "query", query)
+	trace.Log(ctx, "query", query)
 
 	var st odbc.Statement
 	var err error

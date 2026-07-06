@@ -49,14 +49,14 @@ func (c *columnUTF8) Value() (driver.Value, error) {
 	buffer := c.buffer.Get().([]uint8)
 	defer c.buffer.Put(buffer)
 
-    bytesWritten := new(api.SQLLEN)
-    maxWrite := api.SQLLEN(len(buffer))
-    if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
-        c.columnNumber,
-        api.SQL_C_CHAR,
-        (*api.SQLPOINTER)(unsafe.Pointer(&buffer[0])),
-        maxWrite,
-        bytesWritten)); err != nil {
+	bytesWritten := new(api.SQLLEN)
+	maxWrite := api.SQLLEN(len(buffer))
+	if _, err := c.result(api.SQLGetData((*api.SQLHSTMT)(c.hnd()),
+		c.columnNumber,
+		api.SQL_C_CHAR,
+		(*api.SQLPOINTER)(unsafe.Pointer(&buffer[0])),
+		maxWrite,
+		bytesWritten)); err != nil {
 		return nil, err
 	}
 	if *bytesWritten == api.SQL_NULL_DATA {

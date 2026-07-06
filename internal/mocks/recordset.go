@@ -7,8 +7,8 @@ package mocks
 import (
 	reflect "reflect"
 
-	gomock "go.uber.org/mock/gomock"
 	odbc "github.com/ninthclowd/unixodbc/internal/odbc"
+	gomock "go.uber.org/mock/gomock"
 )
 
 // MockRecordSet is a mock of RecordSet interface.
