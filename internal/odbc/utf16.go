@@ -96,10 +96,10 @@ func (c *columnUTF16) Value() (driver.Value, error) {
 
 //go:nocheckptr
 func (s *statement) bindUTF16(index int, src string) error {
-	sz := len(src)
-	nts := make([]rune, sz+1)
-	for i, r := range src {
-		nts[i] = r
+	nts := append([]rune(src), 0)
+	columnSize := len(nts) - 1
+	if columnSize == 0 {
+		columnSize = 1
 	}
 	val := utf16.Encode(nts)
 	_, err := s.result(api.SQLBindParameter((*api.SQLHSTMT)(s.hnd()),
@@ -107,7 +107,7 @@ func (s *statement) bindUTF16(index int, src string) error {
 		api.SQL_PARAM_INPUT,
 		api.SQL_C_WCHAR,
 		api.SQLSMALLINT(api.SQL_WVARCHAR),
-		api.SQLULEN(sz),
+		api.SQLULEN(columnSize),
 		0,
 		(*api.SQLPOINTER)(unsafe.Pointer(&val[0])),
 		0,
