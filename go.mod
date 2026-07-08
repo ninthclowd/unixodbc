@@ -1,5 +1,5 @@
 module github.com/ninthclowd/unixodbc
 
-go 1.20
+go 1.26
 
-require github.com/golang/mock v1.6.0
+require go.uber.org/mock v0.6.0

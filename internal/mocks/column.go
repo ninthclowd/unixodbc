@@ -8,7 +8,7 @@ import (
 	driver "database/sql/driver"
 	reflect "reflect"
 
-	gomock "github.com/golang/mock/gomock"
+	gomock "go.uber.org/mock/gomock"
 )
 
 // MockColumn is a mock of Column interface.

@@ -4,10 +4,12 @@ import "C"
 import (
 	"context"
 	"database/sql/driver"
-	"github.com/ninthclowd/unixodbc/internal/odbc"
+	"errors"
 	"io"
 	"reflect"
 	"runtime/trace"
+
+	"github.com/ninthclowd/unixodbc/internal/odbc"
 )
 
 var _ driver.Rows = (*Rows)(nil)
@@ -52,17 +54,21 @@ func (r *Rows) Columns() []string {
 
 // Close implements driver.Rows
 func (r *Rows) Close() error {
-	errs := make(MultipleErrors)
+	errs := make([]error, 0, 2)
 	if r.odbcRecordset != nil {
 		trace.WithRegion(r.ctx, "Rows::Close", func() {
-			errs["closing recordset"] = r.odbcRecordset.Close()
+			if err := r.odbcRecordset.Close(); err != nil {
+				errs = append(errs, err)
+			}
 		})
 		r.odbcRecordset = nil
 	}
 	if r.closeStmtOnRSClose != nil {
-		errs["closing statement"] = r.closeStmtOnRSClose.Close()
+		if err := r.closeStmtOnRSClose.Close(); err != nil {
+			errs = append(errs, err)
+		}
 	}
-	return errs.Error()
+	return errors.Join(errs...)
 }
 
 // Next implements driver.Rows
@@ -80,16 +86,16 @@ func (r *Rows) Next(dest []driver.Value) error {
 		return io.EOF
 	}
 
-	errs := make(MultipleErrors)
+	errs := make([]error, len(dest))
 	trace.WithRegion(r.ctx, "Scanning row", func() {
 		for i := range dest {
 			col := r.odbcRecordset.Column(i)
 			trace.WithRegion(r.ctx, "Scanning column "+col.Name(), func() {
-				dest[i], errs[col.Name()] = col.Value()
+				dest[i], errs[i] = col.Value()
 			})
 		}
 	})
-	return errs.Error()
+	return errors.Join(errs...)
 }
 
 //TODO(ninthclowd): is it possible to paginate with SQLExtendedFetch and the go sql driver

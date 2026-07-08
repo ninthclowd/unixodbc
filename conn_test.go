@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
-	"github.com/golang/mock/gomock"
+	"testing"
+	"time"
+
 	"github.com/ninthclowd/unixodbc/internal/cache"
 	"github.com/ninthclowd/unixodbc/internal/mocks"
 	"github.com/ninthclowd/unixodbc/internal/odbc"
-	"testing"
-	"time"
+	"go.uber.org/mock/gomock"
 )
 
 func testDBConnection(t *testing.T, cacheSize int) (ctrl *gomock.Controller, conn *sql.Conn, mockConn *mocks.MockConnection) {

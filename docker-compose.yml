@@ -36,7 +36,7 @@ services:
     command: go test -count 1 -race -tags acceptance ./test/acceptance/postgres
 
   postgres:
-    image: "postgres:16-bookworm"
+    image: "postgres:16-trixie"
     ports:
       - "5432:5432"
     environment:

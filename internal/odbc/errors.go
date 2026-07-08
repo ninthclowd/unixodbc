@@ -5,48 +5,43 @@ import (
 	"fmt"
 )
 
-var (
-	ErrNotImplemented = errors.New("not implemented")
-)
-
-type ErrorMap map[string]error
-
-func (m ErrorMap) Err() error {
-	if len(m) == 0 {
-		return nil
-	}
-	errs := make([]error, len(m))
-	idx := 0
-	for desc, err := range m {
-		errs[idx] = fmt.Errorf("%s: %w", desc, err)
-		idx++
-	}
-	return errors.Join(errs...)
-}
-
 type DiagRec struct {
 	State     string
 	ErrorCode int
 	Message   string
 }
 
-var _ error = (*Error)(nil)
-
 type Error struct {
-	DiagRecords []*DiagRec
+	dr *DiagRec
+}
+
+func (e *Error) State() string {
+	return e.dr.State
+}
+
+func (e *Error) ErrorCode() int {
+	return e.dr.ErrorCode
+}
+
+func (e *Error) Message() string {
+	return e.dr.Message
 }
 
 func (e *Error) Error() string {
-	message := ""
-	for i, record := range e.DiagRecords {
-		if i > 0 {
-			message += "\n"
-		}
-		message += fmt.Sprintf("[%s:%d]", record.State, record.ErrorCode)
-		if record.Message != "" {
-			message += " " + record.Message
-		}
-
+	message := fmt.Sprintf("[%s:%d]", e.dr.State, e.dr.ErrorCode)
+	if e.dr.Message != "" {
+		message += " " + e.dr.Message
 	}
 	return message
+}
+
+func diagRecordsToError(records []*DiagRec) error {
+	if len(records) == 0 {
+		return nil
+	}
+	errs := make([]error, len(records))
+	for i, d := range records {
+		errs[i] = &Error{dr: d}
+	}
+	return errors.Join(errs...)
 }

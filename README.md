@@ -127,7 +127,7 @@ To develop this code base you will need the following components installed on yo
 
 - standard C headers
 - the [unixodbc](#unixodbc) C headers
-- [mockgen](https://github.com/golang/mock)
+- [mockgen](https://go.uber.org/mock)
 - [c-for-go](https://github.com/xlab/c-for-go)
 
 API wrappers and mocks for unit testing are generated through `go generate ./...`
@@ -135,7 +135,7 @@ API wrappers and mocks for unit testing are generated through `go generate ./...
 An example for setting up an Ubuntu WSL environment:
 ```bash
 apt install gcc-multilib libssl-dev unixodbc-dev
-go install github.com/golang/mock/mockgen@v1.6.0
+go install go.uber.org/mock/mockgen@v1.6.0
 go install https://github.com/xlab/c-for-go@v1.2.0
 ```
 

@@ -3,11 +3,12 @@ package unixodbc
 import (
 	"context"
 	"database/sql/driver"
-	"github.com/golang/mock/gomock"
-	"github.com/ninthclowd/unixodbc/internal/cache"
-	"github.com/ninthclowd/unixodbc/internal/mocks"
 	"reflect"
 	"testing"
+
+	"github.com/ninthclowd/unixodbc/internal/cache"
+	"github.com/ninthclowd/unixodbc/internal/mocks"
+	"go.uber.org/mock/gomock"
 )
 
 func testStatement(t *testing.T) (ctrl *gomock.Controller, stmt *PreparedStatement, mockStmt *mocks.MockStatement) {

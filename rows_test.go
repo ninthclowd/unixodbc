@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
-	"github.com/golang/mock/gomock"
-	"github.com/ninthclowd/unixodbc/internal/mocks"
 	"io"
 	"reflect"
 	"testing"
+
+	"github.com/ninthclowd/unixodbc/internal/mocks"
+	"go.uber.org/mock/gomock"
 )
 
 func testRows(t *testing.T) (ctrl *gomock.Controller, rows *Rows, mockRS *mocks.MockRecordSet, mockStmt *mocks.MockStatement, ctx context.Context) {

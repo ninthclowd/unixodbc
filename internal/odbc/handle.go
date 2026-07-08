@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ninthclowd/unixodbc/internal/api"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"unicode/utf16"
+
+	"github.com/ninthclowd/unixodbc/internal/api"
 )
 
 func init() {
@@ -123,7 +124,7 @@ func (h *handle) result(r api.SQLRETURN) (api.SQLRETURN, error) {
 	if d, err := h.getDiagRecs(); err != nil {
 		return r, err
 	} else {
-		return r, &Error{DiagRecords: d}
+		return r, diagRecordsToError(d)
 	}
 }
 
